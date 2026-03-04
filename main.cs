@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Diagnostics;
 
-public static unsafe void DumpPointers()
+public static unsafe void DumpPointerChain()
 {
     var inst = StatsManager.Instance;
 
@@ -14,13 +14,27 @@ public static unsafe void DumpPointers()
         ulong levelAddr = (ulong)ls;
         ulong secAddr = (ulong)sec;
 
-        string output =
-            "Instance: 0x" + instAddr.ToString("X") + "\n" +
-            "LevelStats: 0x" + levelAddr.ToString("X") + "\n" +
-            "seconds: 0x" + secAddr.ToString("X") + "\n" +
-            "LevelStats offset: 0x" + (levelAddr - instAddr).ToString("X") + "\n" +
-            "seconds offset: 0x" + (secAddr - levelAddr).ToString("X") + "\n";
+        ulong monoBase = 0;
 
-        File.WriteAllText("ultrakill_pointers.txt", output);
+        foreach (ProcessModule m in Process.GetCurrentProcess().Modules)
+        {
+            if (m.ModuleName.ToLower().Contains("mono"))
+            {
+                monoBase = (ulong)m.BaseAddress;
+                break;
+            }
+        }
+
+        string output =
+            "mono.dll base: 0x" + monoBase.ToString("X") + "\n" +
+            "StatsManager.Instance: 0x" + instAddr.ToString("X") + "\n" +
+            "LevelStats: 0x" + levelAddr.ToString("X") + "\n" +
+            "seconds: 0x" + secAddr.ToString("X") + "\n\n" +
+
+            "Offset mono -> Instance: 0x" + (instAddr - monoBase).ToString("X") + "\n" +
+            "Offset Instance -> LevelStats: 0x" + (levelAddr - instAddr).ToString("X") + "\n" +
+            "Offset LevelStats -> seconds: 0x" + (secAddr - levelAddr).ToString("X") + "\n";
+
+        File.WriteAllText("ultrakill_pointer_chain.txt", output);
     }
 }
